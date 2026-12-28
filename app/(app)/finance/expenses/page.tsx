@@ -88,6 +88,8 @@ export default function FinanceHistoryPage() {
   const [amount, setAmount] = useState('')
   const [memo, setMemo] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [payerId, setPayerId] = useState('')
+  const payerItems = [user, partner].flatMap(person => person ? [{ value: person.id, label: person.display_name }] : [])
   const [settlementTarget, setSettlementTarget] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('card')
   const [incomeType, setIncomeType] = useState('salary')
@@ -95,7 +97,7 @@ export default function FinanceHistoryPage() {
   const categoryItems = useMemo(
     () => (categories || []).map((category) => ({
       value: category.id,
-      label: `${category.icon ? `${category.icon} ` : ''}${category.name}`,
+      label: `${category.parent_category_id ? `${categories?.find(parent => parent.id === category.parent_category_id)?.name || ''} / ` : ''}${category.icon ? `${category.icon} ` : ''}${category.name}`,
     })),
     [categories]
   )
@@ -140,6 +142,7 @@ export default function FinanceHistoryPage() {
     setAmount('')
     setMemo('')
     setCategoryId('')
+    setPayerId(user?.id || '')
     setSettlementTarget(false)
     setPaymentMethod('card')
     setIncomeType('salary')
@@ -157,6 +160,7 @@ export default function FinanceHistoryPage() {
     setAmount(String(transaction.amount))
     setMemo(transaction.memo)
     setCategoryId(transaction.rawExpense?.category_id || '')
+    setPayerId(transaction.ownerId)
     setSettlementTarget(Boolean(transaction.rawExpense?.is_settlement_target))
     setPaymentMethod(transaction.rawExpense?.payment_method || 'card')
     setIncomeType(transaction.rawIncome?.income_type || 'salary')
@@ -187,9 +191,10 @@ export default function FinanceHistoryPage() {
             expenseType: resolvedExpenseKind,
           })
         } else {
+          if (!payerItems.some(item => item.value === (payerId || user.id))) return toast.error('支払者を確認してください')
           await createManualExpense.mutateAsync({
             userId: user.id,
-            paidBy: user.id,
+            paidBy: payerId || user.id,
             amount: Number(amount),
             expenseDate: date,
             categoryId,
@@ -396,6 +401,13 @@ export default function FinanceHistoryPage() {
 
             {transactionType === 'expense' ? (
               <>
+                <div>
+                  <Label>支払者</Label>
+                  <Select items={payerItems} value={payerId || user?.id || ''} onValueChange={(value) => setPayerId(value || '')} disabled={Boolean(editingTransaction)}>
+                    <SelectTrigger><SelectValue placeholder="支払者を選択" /></SelectTrigger>
+                    <SelectContent>{payerItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
                 <div>
                   <Label>カテゴリ</Label>
                   <Select items={categoryItems} value={categoryId} onValueChange={(value) => setCategoryId(value || '')}>
