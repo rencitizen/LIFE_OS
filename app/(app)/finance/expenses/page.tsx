@@ -88,17 +88,19 @@ export default function FinanceHistoryPage() {
   const [amount, setAmount] = useState('')
   const [memo, setMemo] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [payerId, setPayerId] = useState('')
+  const payerItems = [user, partner].flatMap(person => person ? [{ value: person.id, label: person.display_name }] : [])
   const [settlementTarget, setSettlementTarget] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('card')
   const [incomeType, setIncomeType] = useState('salary')
 
-  const categoryItems = useMemo(
-    () => (categories || []).map((category) => ({
-      value: category.id,
-      label: `${category.icon ? `${category.icon} ` : ''}${category.name}`,
-    })),
-    [categories]
-  )
+  const parentItems = useMemo(() => (categories || []).filter(category => !category.parent_category_id).map(category => ({ value: category.id, label: category.name })), [categories])
+  const selectedCategory = categories?.find(category => category.id === categoryId)
+  const parentId = selectedCategory?.parent_category_id || categoryId
+  const categoryItems = useMemo(() => [
+    { value: parentId, label: '小分類なし' },
+    ...(categories || []).filter(category => category.parent_category_id === parentId).map(category => ({ value: category.id, label: category.name })),
+  ], [categories, parentId])
 
   const [year, month] = selectedMonth.split('-').map(Number)
   const displayDate = new Date(year, month - 1, 1)
@@ -140,6 +142,7 @@ export default function FinanceHistoryPage() {
     setAmount('')
     setMemo('')
     setCategoryId('')
+    setPayerId(user?.id || '')
     setSettlementTarget(false)
     setPaymentMethod('card')
     setIncomeType('salary')
@@ -157,6 +160,7 @@ export default function FinanceHistoryPage() {
     setAmount(String(transaction.amount))
     setMemo(transaction.memo)
     setCategoryId(transaction.rawExpense?.category_id || '')
+    setPayerId(transaction.ownerId)
     setSettlementTarget(Boolean(transaction.rawExpense?.is_settlement_target))
     setPaymentMethod(transaction.rawExpense?.payment_method || 'card')
     setIncomeType(transaction.rawIncome?.income_type || 'salary')
@@ -187,9 +191,10 @@ export default function FinanceHistoryPage() {
             expenseType: resolvedExpenseKind,
           })
         } else {
+          if (!payerItems.some(item => item.value === (payerId || user.id))) return toast.error('支払者を確認してください')
           await createManualExpense.mutateAsync({
             userId: user.id,
-            paidBy: user.id,
+            paidBy: payerId || user.id,
             amount: Number(amount),
             expenseDate: date,
             categoryId,
@@ -397,8 +402,22 @@ export default function FinanceHistoryPage() {
             {transactionType === 'expense' ? (
               <>
                 <div>
-                  <Label>カテゴリ</Label>
-                  <Select items={categoryItems} value={categoryId} onValueChange={(value) => setCategoryId(value || '')}>
+                  <Label>支払者</Label>
+                  <Select items={payerItems} value={payerId || user?.id || ''} onValueChange={(value) => setPayerId(value || '')} disabled={Boolean(editingTransaction)}>
+                    <SelectTrigger><SelectValue placeholder="支払者を選択" /></SelectTrigger>
+                    <SelectContent>{payerItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>大分類</Label>
+                  <Select items={parentItems} value={parentId} onValueChange={(value) => setCategoryId(value || '')}>
+                    <SelectTrigger><SelectValue placeholder="大分類を選択" /></SelectTrigger>
+                    <SelectContent>{parentItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>小分類</Label>
+                  <Select items={categoryItems} value={categoryId} disabled={!parentId} onValueChange={(value) => setCategoryId(value || parentId)}>
                     <SelectTrigger><SelectValue placeholder="選択" /></SelectTrigger>
                     <SelectContent>{categoryItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
                   </Select>

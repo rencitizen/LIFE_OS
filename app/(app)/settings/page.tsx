@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Check, Copy, Loader2, UserPlus } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -410,9 +410,7 @@ export default function SettingsPage() {
           <CardDescription>生活費の予算を月単位で設定・変更できます。</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button asChild>
-            <Link href="/finance/budgets">月ごとの予算を設定</Link>
-          </Button>
+          <Link href="/finance/budgets" className={buttonVariants()}>月ごとの予算を設定</Link>
         </CardContent>
       </Card>
 
