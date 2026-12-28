@@ -94,13 +94,13 @@ export default function FinanceHistoryPage() {
   const [paymentMethod, setPaymentMethod] = useState('card')
   const [incomeType, setIncomeType] = useState('salary')
 
-  const categoryItems = useMemo(
-    () => (categories || []).map((category) => ({
-      value: category.id,
-      label: `${category.parent_category_id ? `${categories?.find(parent => parent.id === category.parent_category_id)?.name || ''} / ` : ''}${category.icon ? `${category.icon} ` : ''}${category.name}`,
-    })),
-    [categories]
-  )
+  const parentItems = useMemo(() => (categories || []).filter(category => !category.parent_category_id).map(category => ({ value: category.id, label: category.name })), [categories])
+  const selectedCategory = categories?.find(category => category.id === categoryId)
+  const parentId = selectedCategory?.parent_category_id || categoryId
+  const categoryItems = useMemo(() => [
+    { value: parentId, label: '小分類なし' },
+    ...(categories || []).filter(category => category.parent_category_id === parentId).map(category => ({ value: category.id, label: category.name })),
+  ], [categories, parentId])
 
   const [year, month] = selectedMonth.split('-').map(Number)
   const displayDate = new Date(year, month - 1, 1)
@@ -409,8 +409,15 @@ export default function FinanceHistoryPage() {
                   </Select>
                 </div>
                 <div>
-                  <Label>カテゴリ</Label>
-                  <Select items={categoryItems} value={categoryId} onValueChange={(value) => setCategoryId(value || '')}>
+                  <Label>大分類</Label>
+                  <Select items={parentItems} value={parentId} onValueChange={(value) => setCategoryId(value || '')}>
+                    <SelectTrigger><SelectValue placeholder="大分類を選択" /></SelectTrigger>
+                    <SelectContent>{parentItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>小分類</Label>
+                  <Select items={categoryItems} value={categoryId} disabled={!parentId} onValueChange={(value) => setCategoryId(value || parentId)}>
                     <SelectTrigger><SelectValue placeholder="選択" /></SelectTrigger>
                     <SelectContent>{categoryItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
                   </Select>
